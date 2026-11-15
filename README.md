@@ -1,6 +1,6 @@
 # ScanTrack
 
-A free, open-data nutrition tracker for iOS built with React Native and Expo. Scan barcodes to log macros and micros, search the USDA database, snap a photo for AI-powered food recognition, and track your progress with an AI nutrition coach.
+A free, open-source nutrition tracker for iOS. Scan barcodes to log macros and micronutrients using Open Food Facts and USDA data. Create custom foods for anything not in the database. Includes AI-powered food photo analysis and a personalized nutrition coach.
 
 ## Problem
 
@@ -12,7 +12,7 @@ ScanTrack removes these barriers by combining open food databases (Open Food Fac
 
 ## Features
 
-- **Barcode Scanning**: Scan any packaged food to pull nutrition data from Open Food Facts. If a product is missing, create it and contribute it back to the shared database.
+- **Barcode Scanning**: Scan any packaged food to pull nutrition data from Open Food Facts. If a product is missing, create a custom entry locally.
 - **USDA Food Search**: Search the USDA FoodData Central database for generic and branded foods.
 - **AI Food Photo Analysis**: Take a photo of your meal and get calorie/macro estimates powered by Google Gemini.
 - **AI Nutrition Coach**: Chat with an AI coach that knows your daily diary, goals, and health data to give personalized advice. Powered by Groq.
@@ -107,5 +107,5 @@ Product and nutrition data is sourced from [Open Food Facts](https://openfoodfac
 licensed under the [Open Database License v1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Open Food Facts data is (c) Open Food Facts contributors and made available under the ODbL.
-This project uses the data via the Open Food Facts API and contributes user-created products
-back to the database. The application code is licensed separately and independently of the data.
+This project uses the data via the Open Food Facts API.
+The application code is licensed separately and independently of the data.

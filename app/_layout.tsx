@@ -30,7 +30,7 @@ function RootNavigator() {
     } else if (authState === 'ready' && (inAuth || inOnboarding)) {
       router.replace('/(tabs)');
     }
-  }, [authState, segments]);
+  }, [authState]);
 
   if (authState === 'loading') {
     return (

@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "ScanTrack",
+    "slug": "fitApp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/scantrack-food-icon-green-check.png",
+    "userInterfaceStyle": "light",
+    "scheme": "fitapp",
+    "splash": {
+      "image": "./assets/scantrack-food-icon-green-check.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F3F8FE"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.melissastan.fitApp"
+    },
+    "android": {
+      "package": "com.melissastan.fitApp"
+    },
+    "web": {
+      "favicon": "./assets/scantrack-food-icon-green-check.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access the camera to scan barcodes."
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "ScanTrack reads your health data to display steps, sleep, calories burned, and heart rate on your dashboard.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ]
+    ]
+  }
+}

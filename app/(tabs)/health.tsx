@@ -177,7 +177,7 @@ export default function HealthScreen() {
               unit="min"
               color="#FF3B30"
             />
-            <View style={{ flex: 1 }} />
+            <View style={styles.metricCardSpacer} />
           </View>
 
           <View style={styles.infoCard}>
@@ -253,6 +253,10 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 0.5,
     borderColor: Colors.border,
+  },
+  metricCardSpacer: {
+    flex: 1,
+    padding: 16,
   },
   metricIcon: {
     width: 44,

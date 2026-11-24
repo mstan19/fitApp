@@ -40,6 +40,7 @@ export default function CoachScreen() {
   const pendingFoodRef = useRef<FoodPhotoResult['nutrition']>(null);
   const lastLoggedRef = useRef<string | null>(null); // This helps to prevent double-logging
   const pendingPhotoRef = useRef<string | null>(null); // base64 of photo awaiting description
+  const [pendingPhotoUri, setPendingPhotoUri] = useState<string | null>(null); // preview URI for staged photo
 
   // Keep ref in sync so callbacks always see latest messages
   const updateMessages = useCallback((updater: DisplayMessage[] | ((prev: DisplayMessage[]) => DisplayMessage[])) => {
@@ -297,13 +298,34 @@ export default function CoachScreen() {
   const sendMessage = async () => {
     const text = input.trim();
     if (loading || typing) return;
+    setInput('');
+    await loadContext();
 
     // If there's a pending photo, send it with the text as description (text can be empty)
     if (pendingPhotoRef.current) {
       const base64 = pendingPhotoRef.current;
+      const photoUri = pendingPhotoUri;
       pendingPhotoRef.current = null;
-      setInput('');
-      await analyzePhoto(base64, text || undefined);
+      setPendingPhotoUri(null);
+      // Show photo + text together as one user message
+      const displayText = text ? `Analyze my food photo: ${text}` : 'Analyze my food photo';
+      const userMsg: DisplayMessage = { id: nextId.current++, role: 'user', content: displayText, imageUri: photoUri ?? undefined };
+      updateMessages((prev) => [...prev, userMsg]);
+      saveMessage('user', displayText);
+      setLoading(true);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+
+      const result = await analyzeFoodPhoto(base64, text || undefined);
+      pendingFoodRef.current = result.nutrition;
+      lastLoggedRef.current = null;
+
+      setLoading(false);
+      setTyping(true);
+      const aiId = nextId.current++;
+      updateMessages((prev) => [...prev, { id: aiId, role: 'assistant', content: '' }]);
+      await typewriterEffect(aiId, result.displayText);
+      saveMessage('assistant', result.displayText);
+      setTyping(false);
       return;
     }
 
@@ -319,7 +341,6 @@ export default function CoachScreen() {
       const userMsg: DisplayMessage = { id: nextId.current++, role: 'user', content: text };
       updateMessages((prev) => [...prev, userMsg]);
       saveMessage('user', text);
-      setInput('');
 
       try {
         const confirmation = await saveFoodToDiary(food.name, food.calories, food.protein, food.carbs, food.fat, meal, food.sodium, food.fiber, food.sugar);
@@ -339,7 +360,6 @@ export default function CoachScreen() {
     const userMsg: DisplayMessage = { id: nextId.current++, role: 'user', content: text };
     updateMessages((prev) => [...prev, userMsg]);
     saveMessage('user', text);
-    setInput('');
     setLoading(true);
 
     // Scroll to bottom
@@ -393,41 +413,9 @@ export default function CoachScreen() {
     setTyping(false);
   };
 
-  const analyzePhoto = async (base64: string, description?: string) => {
-    const displayText = description ? `Analyze my food photo: ${description}` : 'Analyze my food photo';
-    const userMsg: DisplayMessage = { id: nextId.current++, role: 'user', content: displayText };
-    updateMessages((prev) => [...prev, userMsg]);
-    saveMessage('user', displayText);
-    setLoading(true);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
-
-    const result = await analyzeFoodPhoto(base64, description);
-
-    // Store the structured nutrition data for when user confirms a meal
-    console.log('=== PHOTO RESULT ===');
-    console.log('nutrition:', JSON.stringify(result.nutrition));
-    console.log('displayText:', result.displayText.slice(0, 200));
-    pendingFoodRef.current = result.nutrition;
-    lastLoggedRef.current = null;
-
-    setLoading(false);
-    setTyping(true);
-    const aiId = nextId.current++;
-    updateMessages((prev) => [...prev, { id: aiId, role: 'assistant', content: '' }]);
-    await typewriterEffect(aiId, result.displayText);
-
-    saveMessage('assistant', result.displayText);
-    setTyping(false);
-  };
-
   const stagePhoto = (base64: string, uri: string) => {
     pendingPhotoRef.current = base64;
-    setInput('');
-    // Show image in chat as user message with a hint from assistant
-    const photoMsg: DisplayMessage = { id: nextId.current++, role: 'user', content: '', imageUri: uri };
-    const hintMsg: DisplayMessage = { id: nextId.current++, role: 'assistant', content: 'Describe what you ate below, then hit send. Or just hit send to analyze without a description.' };
-    updateMessages((prev) => [...prev, photoMsg, hintMsg]);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    setPendingPhotoUri(uri);
   };
 
   const handleScanFood = async () => {
@@ -487,6 +475,8 @@ export default function CoachScreen() {
     nextId.current = 0;
     pendingFoodRef.current = null;
     lastLoggedRef.current = null;
+    pendingPhotoRef.current = null;
+    setPendingPhotoUri(null);
   }, []);
 
   return (
@@ -603,6 +593,20 @@ export default function CoachScreen() {
         )}
       </ScrollView>
 
+      {/* Photo preview */}
+      {pendingPhotoUri && (
+        <View style={styles.photoPreviewBar}>
+          <Image source={{ uri: pendingPhotoUri }} style={styles.photoPreviewThumb} resizeMode="cover" />
+          <Text style={styles.photoPreviewHint}>Add a description or tap send</Text>
+          <TouchableOpacity
+            onPress={() => { pendingPhotoRef.current = null; setPendingPhotoUri(null); }}
+            style={styles.photoPreviewClose}
+          >
+            <Ionicons name="close-circle" size={22} color={Colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Input bar */}
       <View style={styles.inputBar}>
         <TextInput
@@ -623,9 +627,9 @@ export default function CoachScreen() {
           <Ionicons name="camera" size={20} color={Colors.accent} />
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.sendButton, (!input.trim() && !pendingPhotoRef.current || loading || typing) && styles.sendButtonDisabled]}
+          style={[styles.sendButton, (!input.trim() && !pendingPhotoUri || loading || typing) && styles.sendButtonDisabled]}
           onPress={sendMessage}
-          disabled={(!input.trim() && !pendingPhotoRef.current) || loading || typing}
+          disabled={(!input.trim() && !pendingPhotoUri) || loading || typing}
         >
           <Ionicons name="send" size={20} color={Colors.white} />
         </TouchableOpacity>
@@ -757,6 +761,29 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
 
+  photoPreviewBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: Colors.white,
+    borderTopWidth: 0.5,
+    borderTopColor: Colors.border,
+  },
+  photoPreviewThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+  },
+  photoPreviewHint: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginLeft: 10,
+  },
+  photoPreviewClose: {
+    padding: 4,
+  },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'center',

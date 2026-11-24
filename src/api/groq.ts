@@ -351,7 +351,11 @@ export async function sendChatMessage(messages: ChatMessage[]): Promise<string> 
     const content = data.choices?.[0]?.message?.content ?? '';
 
     // Qwen sometimes wraps responses in <think> tags — remove them
-    return content.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    // Also strip unclosed <think> tags that lack a closing </think>
+    return content
+      .replace(/<think>[\s\S]*?<\/think>/g, '')
+      .replace(/<think>[\s\S]*/g, '')
+      .trim();
   } catch {
     return 'Sorry, I couldn\'t connect. Please check your internet connection.';
   }

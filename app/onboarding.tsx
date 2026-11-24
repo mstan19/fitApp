@@ -152,29 +152,9 @@ export default function OnboardingScreen() {
     setFatG(macros.fatG);
   }, [sex, age, heightFt, heightIn, weight, activityLevel, goalType]);
 
-  const proteinPct = calories ? Math.round((proteinG * 4 / calories) * 100) : 0;
-  const fatPct = calories ? Math.round((fatG * 9 / calories) * 100) : 0;
-  const carbsPct = calories ? 100 - proteinPct - fatPct : 0;
-
-  const STEP = 5;
-
-  const adjustMacro = (macro: 'protein' | 'fat', direction: 1 | -1) => {
-    if (!calories) return;
-
-    const calPerG = macro === 'fat' ? 9 : 4;
-    const currentG = macro === 'protein' ? proteinG : fatG;
-    const newG = Math.max(0, currentG + direction * STEP);
-    const calChange = (newG - currentG) * calPerG;
-
-    // Carbs absorb the difference
-    const newCarbsG = Math.round((carbsG * 4 - calChange) / 4);
-     // Carbs cannot go below 0
-    if (newCarbsG < 0) return;
-
-    if (macro === 'protein') setProteinG(newG);
-    else setFatG(newG);
-    setCarbsG(newCarbsG);
-  };
+  const macroCalories = proteinG * 4 + carbsG * 4 + fatG * 9;
+  const macroDiff = calories ? Math.abs(macroCalories - calories) : 0;
+  const macrosValid = macroDiff <= 10;
 
   const handleSave = async () => {
     if (!sex || !age || !heightFt || !weight || !activityLevel || !goalType || !calories) {
@@ -185,6 +165,11 @@ export default function OnboardingScreen() {
     const ageNum = parseInt(age, 10);
     if (isNaN(ageNum) || ageNum < 13 || ageNum > 100) {
       Alert.alert('Invalid age', 'Age must be between 13 and 100.');
+      return;
+    }
+
+    if (!macrosValid) {
+      Alert.alert('Macros don\'t add up', `Your macros total ${macroCalories} cal but your target is ${calories} cal. They need to be within 10 calories. Tap "Reset" to restore defaults.`);
       return;
     }
 
@@ -403,62 +388,60 @@ export default function OnboardingScreen() {
 
             <View style={styles.calorieRow}>
               <Text style={styles.calorieLabel}>Calories</Text>
-              <Text style={styles.calorieValue}>{calories} kcal</Text>
+              <Text style={styles.calorieValue}>{calories} cal</Text>
             </View>
 
             <Text style={styles.macroSectionLabel}>
-              Adjust macros (tap +/- to change by {STEP}g)
+              Adjust macros (within 10 cal of {calories})
             </Text>
 
             <View style={styles.macroRow}>
               <View style={styles.macroField}>
-                <Text style={styles.macroLabel}>Protein</Text>
-                <Text style={styles.macroPct}>{proteinPct}%</Text>
-                <View style={styles.stepperRow}>
-                  <TouchableOpacity
-                    style={styles.stepperBtn}
-                    onPress={() => adjustMacro('protein', -1)}
-                  >
-                    <Text style={styles.stepperBtnText}>−</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.macroGrams}>{proteinG}g</Text>
-                  <TouchableOpacity
-                    style={styles.stepperBtn}
-                    onPress={() => adjustMacro('protein', 1)}
-                  >
-                    <Text style={styles.stepperBtnText}>+</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.macroKcal}>{proteinG * 4} kcal</Text>
+                <Text style={styles.macroLabel}>Protein (g)</Text>
+                <TextInput
+                  style={styles.macroInput}
+                  keyboardType="number-pad"
+                  value={String(proteinG)}
+                  onChangeText={(v) => setProteinG(parseInt(v, 10) || 0)}
+                />
+                <Text style={styles.macroKcal}>{proteinG * 4} cal</Text>
               </View>
               <View style={styles.macroField}>
-                <Text style={styles.macroLabel}>Carbs</Text>
-                <Text style={styles.macroPct}>{carbsPct}%</Text>
-                <Text style={styles.macroGrams}>{carbsG}g</Text>
-                <Text style={styles.macroKcal}>{carbsG * 4} kcal</Text>
-                <Text style={styles.macroHint}>auto-adjusts</Text>
+                <Text style={styles.macroLabel}>Carbs (g)</Text>
+                <TextInput
+                  style={styles.macroInput}
+                  keyboardType="number-pad"
+                  value={String(carbsG)}
+                  onChangeText={(v) => setCarbsG(parseInt(v, 10) || 0)}
+                />
+                <Text style={styles.macroKcal}>{carbsG * 4} cal</Text>
               </View>
               <View style={styles.macroField}>
-                <Text style={styles.macroLabel}>Fat</Text>
-                <Text style={styles.macroPct}>{fatPct}%</Text>
-                <View style={styles.stepperRow}>
-                  <TouchableOpacity
-                    style={styles.stepperBtn}
-                    onPress={() => adjustMacro('fat', -1)}
-                  >
-                    <Text style={styles.stepperBtnText}>−</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.macroGrams}>{fatG}g</Text>
-                  <TouchableOpacity
-                    style={styles.stepperBtn}
-                    onPress={() => adjustMacro('fat', 1)}
-                  >
-                    <Text style={styles.stepperBtnText}>+</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.macroKcal}>{fatG * 9} kcal</Text>
+                <Text style={styles.macroLabel}>Fat (g)</Text>
+                <TextInput
+                  style={styles.macroInput}
+                  keyboardType="number-pad"
+                  value={String(fatG)}
+                  onChangeText={(v) => setFatG(parseInt(v, 10) || 0)}
+                />
+                <Text style={styles.macroKcal}>{fatG * 9} cal</Text>
               </View>
             </View>
+
+            <Text style={[styles.macroTotal, !macrosValid && styles.macroTotalError]}>
+              Total: {macroCalories} / {calories} cal {macrosValid ? '✓' : `(${macroCalories > calories! ? '+' : ''}${macroCalories - calories!})`}
+            </Text>
+
+            <TouchableOpacity onPress={() => {
+              if (!calories) return;
+              const weightLbs = parseFloat(weight);
+              const macros = calculateMacros(calories, weightLbs);
+              setProteinG(macros.proteinG);
+              setCarbsG(macros.carbsG);
+              setFatG(macros.fatG);
+            }}>
+              <Text style={styles.resetText}>Reset to defaults</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -594,7 +577,7 @@ const styles = StyleSheet.create({
   },
   macroRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
   },
   macroField: {
     flex: 1,
@@ -604,44 +587,42 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.text,
-    marginBottom: 4,
-  },
-  macroPct: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.accent,
     marginBottom: 6,
   },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepperBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperBtnText: {
-    color: Colors.white,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 20,
-  },
-  macroGrams: {
+  macroInput: {
+    backgroundColor: Colors.surface,
+    borderRadius: 10,
+    borderWidth: 0.5,
+    borderColor: Colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.text,
-    minWidth: 40,
     textAlign: 'center',
+    width: '100%',
   },
   macroKcal: {
     fontSize: 11,
     color: Colors.textMuted,
     marginTop: 4,
+  },
+  macroTotal: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.progress,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  macroTotalError: {
+    color: Colors.danger,
+  },
+  resetText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.accent,
+    textAlign: 'center',
+    marginTop: 8,
   },
   macroHint: {
     fontSize: 10,

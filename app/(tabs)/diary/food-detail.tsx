@@ -81,7 +81,8 @@ export default function FoodDetailScreen() {
   const isEditingIngredient = isRecipeMode && editIndex != null;
   const router = useRouter();
   const entryDate = date || new Date().toISOString().split('T')[0];
-  const mealLabel = meal ? meal.charAt(0).toUpperCase() + meal.slice(1) : 'Meal';
+  const [selectedMeal, setSelectedMeal] = useState(meal || 'breakfast');
+  const mealLabel = selectedMeal.charAt(0).toUpperCase() + selectedMeal.slice(1);
 
   const [product, setProduct] = useState<ProductData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -262,7 +263,7 @@ export default function FoodDetailScreen() {
       await db.runAsync(
         `INSERT INTO diary_entries (food_id, entry_date, meal_type, quantity, serving_unit, created_at)
          VALUES (?, ?, ?, ?, 'g', ?)`,
-        [foodRowId, entryDate, meal, totalGrams, now]
+        [foodRowId, entryDate, selectedMeal, totalGrams, now]
       );
 
       router.dismissAll();
@@ -349,7 +350,7 @@ export default function FoodDetailScreen() {
           router.replace({
             pathname: '/diary/create-food',
             params: {
-              meal: meal ?? 'breakfast',
+              meal: selectedMeal,
               date: entryDate,
               name: product.name !== 'Unknown' ? product.name : '',
               brand: product.brand || '',
@@ -361,6 +362,25 @@ export default function FoodDetailScreen() {
         <Ionicons name="create-outline" size={18} color={Colors.accent} />
         <Text style={styles.scanLabelText}>Info incorrect? Create food manually</Text>
       </TouchableOpacity>
+
+      {!isRecipeMode && !isEditingIngredient && (
+        <View style={styles.mealSection}>
+          <Text style={styles.mealSectionLabel}>ADD TO MEAL</Text>
+          <View style={styles.mealRow}>
+            {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[styles.mealButton, selectedMeal === m && styles.mealButtonActive]}
+                onPress={() => setSelectedMeal(m)}
+              >
+                <Text style={[styles.mealButtonText, selectedMeal === m && styles.mealButtonTextActive]}>
+                  {m.charAt(0).toUpperCase() + m.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
 
       <TouchableOpacity
         style={[styles.addButton, adding && styles.addButtonDisabled]}
@@ -527,6 +547,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.accent,
     fontWeight: '600',
+  },
+  mealSection: {
+    marginTop: 16,
+  },
+  mealSectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.accent,
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  mealRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mealButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+  },
+  mealButtonActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentLight,
+  },
+  mealButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  mealButtonTextActive: {
+    color: Colors.accent,
   },
   addButton: {
     backgroundColor: Colors.accent,

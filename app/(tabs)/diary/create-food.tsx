@@ -54,9 +54,8 @@ export default function CreateFoodScreen() {
   }>();
   const isRecipeMode = params.mode === 'recipe';
   const router = useRouter();
-  const meal = params.meal;
   const entryDate = params.date || new Date().toISOString().split('T')[0];
-  const mealLabel = meal ? meal.charAt(0).toUpperCase() + meal.slice(1) : 'Breakfast';
+  const [selectedMeal, setSelectedMeal] = useState(params.meal || 'breakfast');
 
   // Form state — pre-fill from params if available
   const [name, setName] = useState(params.name ?? '');
@@ -140,7 +139,7 @@ export default function CreateFoodScreen() {
       if (isRecipeMode) {
         router.replace({
           pathname: '/diary/create-recipe',
-          params: { scannedFoodId: String(result.lastInsertRowId), meal: meal ?? 'breakfast', date: entryDate },
+          params: { scannedFoodId: String(result.lastInsertRowId), meal: selectedMeal, date: entryDate },
         });
         return;
       }
@@ -148,7 +147,7 @@ export default function CreateFoodScreen() {
       await db.runAsync(
         `INSERT INTO diary_entries (food_id, entry_date, meal_type, quantity, serving_unit, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [result.lastInsertRowId, entryDate, meal ?? 'breakfast', servingSizeNum, servingUnit, now]
+        [result.lastInsertRowId, entryDate, selectedMeal, servingSizeNum, servingUnit, now]
       );
 
       router.dismissAll();
@@ -348,13 +347,32 @@ export default function CreateFoodScreen() {
         <FormField label="Iron (mg)" placeholder="0" value={iron} onChangeText={setIron} keyboardType="decimal-pad" />
       </View>
 
+      {!isRecipeMode && (
+        <View style={styles.mealSection}>
+          <Text style={styles.sectionLabel}>ADD TO MEAL</Text>
+          <View style={styles.mealRow}>
+            {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[styles.mealButton, selectedMeal === m && styles.mealButtonActive]}
+                onPress={() => setSelectedMeal(m)}
+              >
+                <Text style={[styles.mealButtonText, selectedMeal === m && styles.mealButtonTextActive]}>
+                  {m.charAt(0).toUpperCase() + m.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
       <TouchableOpacity
         style={[styles.saveButton, saving && styles.saveButtonDisabled]}
         onPress={handleSave}
         disabled={saving}
       >
         <Text style={styles.saveButtonText}>
-          {saving ? 'Saving...' : isRecipeMode ? 'Save & Add to Recipe' : `Save & Add to ${mealLabel}`}
+          {saving ? 'Saving...' : isRecipeMode ? 'Save & Add to Recipe' : `Save & Add to ${selectedMeal.charAt(0).toUpperCase() + selectedMeal.slice(1)}`}
         </Text>
       </TouchableOpacity>
     </ScrollView>
@@ -479,6 +497,36 @@ const styles = StyleSheet.create({
   },
   unitButtonTextActive: {
     color: Colors.white,
+  },
+
+  // Meal selector
+  mealSection: {
+    marginTop: 16,
+  },
+  mealRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mealButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+  },
+  mealButtonActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentLight,
+  },
+  mealButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  mealButtonTextActive: {
+    color: Colors.accent,
   },
 
   // Save button
